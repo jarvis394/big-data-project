@@ -1,0 +1,18 @@
+[tool.poetry]
+name = "big-data-project"
+version = "0.1.0"
+description = ""
+authors = ["jarvis394 <tarnatovski@gmail.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.12"
+pyspark = "^4.1.1"
+tensorflow = "^2.21.0"
+matplotlib = "^3.10.8"
+ipykernel = "^7.2.0"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
