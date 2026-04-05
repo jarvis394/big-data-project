@@ -11,6 +11,8 @@ pyspark = "^4.1.1"
 tensorflow = "^2.21.0"
 matplotlib = "^3.10.8"
 ipykernel = "^7.2.0"
+google-genai = "^1.70.0"
+python-dotenv = "^1.2.2"
 
 
 [build-system]
