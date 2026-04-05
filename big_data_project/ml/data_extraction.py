@@ -6,7 +6,7 @@ from datetime import datetime
 
 # Adjust path to find the service account relative to this script's location (one folder up)
 SERVICE_ACCOUNT_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "service-account.json")
+    os.path.join(os.path.dirname(__file__), "..", "..", "service-account.json")
 )
 os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = SERVICE_ACCOUNT_PATH
 PROJECT_ID = "gen-lang-client-0105589972"
