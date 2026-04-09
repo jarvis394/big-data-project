@@ -1,4 +1,5 @@
 import os
+import inquirer
 from google.cloud import bigquery
 from dotenv import load_dotenv
 from google import genai
@@ -146,8 +147,6 @@ def run_query(sql: str):
 
 
 def main():
-    print("Using credentials from:", SERVICE_ACCOUNT_PATH)
-
     print("Fetching database schemas...")
     try:
         bq_client = bigquery.Client(project=PROJECT_ID)
@@ -165,16 +164,32 @@ def main():
 
     print("Type 'exit' or 'quit' to quit.\n")
 
+    last_question = ""
     while True:
         try:
-            question = input("\n> ")
+            questions = [
+                inquirer.Editor(
+                    "question",
+                    message="Describe the data you want to query (type 'exit' to quit)",
+                    default=last_question,
+                )
+            ]
+            answers = inquirer.prompt(questions)
 
-            if question.strip().lower() in ["exit", "quit"]:
+            if not answers or answers["question"] is None:
                 print("Exiting...")
                 break
 
-            if not question.strip():
+            question = answers["question"].strip()
+
+            if question.lower() in ["exit", "quit"]:
+                print("Exiting...")
+                break
+
+            if not question:
                 continue
+
+            last_question = question
 
             sql_query = translate_to_sql(question, schema_context)
 
