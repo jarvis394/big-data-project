@@ -1,8 +1,10 @@
 import os
 from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, udf, desc
+from pyspark.sql.types import IntegerType, DoubleType
 from pyspark.ml import Pipeline
-from pyspark.ml.feature import VectorAssembler
-from pyspark.ml.classification import RandomForestClassifier
+from pyspark.ml.feature import VectorAssembler, StandardScaler
+from pyspark.ml.classification import RandomForestClassifier, MultilayerPerceptronClassifier
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 
 try:
@@ -62,31 +64,57 @@ def train_model():
     # 1. Assemble features into a vector
     assembler = VectorAssembler(inputCols=feature_cols, outputCol="features")
 
-    # 2. Random Forest Classifier
+    # 2. Scale features (required for neural networks)
+    scaler = StandardScaler(inputCol="features", outputCol="scaled_features", withStd=True, withMean=True)
+
+    # 3. Tree-based Model (Random Forest)
     rf = RandomForestClassifier(
-        labelCol="target", featuresCol="features", numTrees=50, maxDepth=3, seed=42
+        labelCol="target", featuresCol="features", numTrees=50, maxDepth=5, seed=42,
+        predictionCol="rf_prediction", probabilityCol="rf_prob", rawPredictionCol="rf_raw"
     )
 
-    pipeline = Pipeline(stages=[assembler, rf])
+    # 4. Deep Learning Model (Multilayer Perceptron)
+    mlp = MultilayerPerceptronClassifier(
+        labelCol="target", featuresCol="scaled_features", 
+        layers=[len(feature_cols), 32, 16, 2], seed=42, blockSize=128, maxIter=100,
+        predictionCol="mlp_prediction", probabilityCol="mlp_prob", rawPredictionCol="mlp_raw"
+    )
+
+    pipeline = Pipeline(stages=[assembler, scaler, rf, mlp])
 
     model = pipeline.fit(train_df)
 
     # Evaluate
     predictions = model.transform(test_df)
 
+    # Soft Voting Ensemble
+    @udf(returnType=DoubleType())
+    def ensemble_predict(rf_prob, mlp_prob):
+        p_1 = (rf_prob[1] + mlp_prob[1]) / 2.0
+        p_0 = (rf_prob[0] + mlp_prob[0]) / 2.0
+        return 1.0 if p_1 > p_0 else 0.0
+
+    predictions = predictions.withColumn("prediction", ensemble_predict(col("rf_prob"), col("mlp_prob")))
+
     evaluator = MulticlassClassificationEvaluator(
         labelCol="target", predictionCol="prediction", metricName="accuracy"
     )
     accuracy = evaluator.evaluate(predictions)
+    
+    # Evaluate individual models
+    rf_accuracy = evaluator.evaluate(predictions.withColumn("prediction", col("rf_prediction")))
+    mlp_accuracy = evaluator.evaluate(predictions.withColumn("prediction", col("mlp_prediction")))
 
     print("\n--- Model Evaluation ---")
-    print(f"Accuracy: {accuracy:.4f}")
+    print(f"Random Forest Accuracy: {rf_accuracy:.4f}")
+    print(f"MLP (Deep Learning) Accuracy: {mlp_accuracy:.4f}")
+    print(f"Ensemble Accuracy: {accuracy:.4f}")
 
     # Feature Importance (extracted from the RF model stage)
-    rf_model = model.stages[1]
-    importances = rf_model.featureImportances
+    rf_model_stage = model.stages[2]
+    importances = rf_model_stage.featureImportances
 
-    print("\nFeature Importances:")
+    print("\nRandom Forest Feature Importances:")
     for i, col_name in enumerate(feature_cols):
         print(f"  {col_name}: {importances[i]:.4f}")
 
@@ -94,12 +122,10 @@ def train_model():
     model_dir = os.path.join(os.path.dirname(__file__), "models")
     os.makedirs(model_dir, exist_ok=True)
 
-    model_path = os.path.join(model_dir, "spark_rf_model")
+    model_path = os.path.join(model_dir, "spark_ensemble_model")
     model.write().overwrite().save(model_path)
-    print(f"\nModel saved to {model_path}")
+    print(f"\nEnsemble Model saved to {model_path}")
 
 
 if __name__ == "__main__":
-    from pyspark.sql.functions import col, desc  # Import for this script's scope
-
     train_model()

@@ -23,11 +23,11 @@ def predict_tomorrow():
     SERVICE_ACCOUNT_PATH = os.path.join(BASE_DIR, "service-account.json")
     os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = SERVICE_ACCOUNT_PATH
 
-    model_path = os.path.join(os.path.dirname(__file__), "models", "spark_rf_model")
+    model_path = os.path.join(os.path.dirname(__file__), "models", "spark_ensemble_model")
     if not os.path.exists(model_path):
-        raise FileNotFoundError("Trained model not found. Run train.py first.")
+        raise FileNotFoundError("Trained ensemble model not found. Run train.py first.")
 
-    print("Loading trained Spark ML model...")
+    print("Loading trained Spark ML ensemble model...")
     model = PipelineModel.load(model_path)
 
     # Fetch last 30 days to compute window features
@@ -64,21 +64,26 @@ def predict_tomorrow():
     latest_data = df.orderBy(desc("date")).limit(1)
     latest_date = latest_data.collect()[0]["date"]
 
-    # Make prediction
+    # Make prediction using the ensemble pipeline
     predictions = model.transform(latest_data)
-    result = predictions.select("prediction", "probability").collect()[0]
+    result = predictions.select("rf_prob", "mlp_prob").collect()[0]
 
-    prediction = result["prediction"]
-    probabilities = result["probability"].toArray()
+    rf_prob = result["rf_prob"].toArray()
+    mlp_prob = result["mlp_prob"].toArray()
+
+    prob_up = (rf_prob[1] + mlp_prob[1]) / 2.0
+    prob_down = (rf_prob[0] + mlp_prob[0]) / 2.0
+    
+    prediction = 1.0 if prob_up > prob_down else 0.0
 
     print("\n" + "=" * 40)
     print(f"Prediction for next trading day after {latest_date}:")
     if prediction == 1.0:
         print("⬆ PRICE EXPECTED TO GO UP")
-        print(f"Probability: {probabilities[1] * 100:.2f}%")
+        print(f"Probability: {prob_up * 100:.2f}%")
     else:
         print("⬇ PRICE EXPECTED TO GO DOWN")
-        print(f"Probability: {probabilities[0] * 100:.2f}%")
+        print(f"Probability: {prob_down * 100:.2f}%")
     print("=" * 40 + "\n")
 
 
