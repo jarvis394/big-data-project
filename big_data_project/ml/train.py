@@ -29,12 +29,11 @@ def train_model():
 
     # Define features and target
     feature_cols = [
-        "oil_price",
-        "event_count",
-        "avg_tone",
-        "avg_goldstein",
-        "oil_return_1d",
-        "oil_return_3d",
+        "oil_return_1d", "oil_return_3d", "oil_return_7d", "oil_return_14d",
+        "event_count", "avg_tone", "avg_goldstein",
+        "event_count_3d", "avg_tone_3d", "avg_goldstein_3d",
+        "event_count_7d", "avg_tone_7d", "avg_goldstein_7d",
+        "event_count_14d", "avg_tone_14d", "avg_goldstein_14d"
     ]
 
     # Chronological Split
@@ -65,7 +64,7 @@ def train_model():
 
     # 2. Random Forest Classifier
     rf = RandomForestClassifier(
-        labelCol="target", featuresCol="features", numTrees=100, maxDepth=5, seed=42
+        labelCol="target", featuresCol="features", numTrees=50, maxDepth=3, seed=42
     )
 
     pipeline = Pipeline(stages=[assembler, rf])

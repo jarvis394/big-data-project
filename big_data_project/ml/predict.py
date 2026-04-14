@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 from pyspark.sql import SparkSession, Window
-from pyspark.sql.functions import col, lag, desc
+from pyspark.sql.functions import col, lag, desc, avg
 from pyspark.ml import PipelineModel
 from big_data_project.ml.data_extraction import fetch_oil_prices, fetch_gdelt_data
 
@@ -30,8 +30,8 @@ def predict_tomorrow():
     print("Loading trained Spark ML model...")
     model = PipelineModel.load(model_path)
 
-    # Fetch last 14 days to compute window features
-    start_date = (pd.Timestamp.now() - pd.Timedelta(days=14)).strftime("%Y-%m-%d")
+    # Fetch last 30 days to compute window features
+    start_date = (pd.Timestamp.now() - pd.Timedelta(days=30)).strftime("%Y-%m-%d")
     print(f"Fetching recent data since {start_date}...")
 
     oil_df = fetch_oil_prices(spark, start_date=start_date)
@@ -41,15 +41,18 @@ def predict_tomorrow():
     df = oil_df.join(gdelt_df, on="date", how="inner")
 
     window_spec = Window.orderBy("date")
-    df = df.withColumn("prev_oil_1d", lag(col("oil_price"), 1).over(window_spec))
-    df = df.withColumn("prev_oil_3d", lag(col("oil_price"), 3).over(window_spec))
+    window_3d = Window.orderBy("date").rowsBetween(-2, 0)
+    window_7d = Window.orderBy("date").rowsBetween(-6, 0)
+    window_14d = Window.orderBy("date").rowsBetween(-13, 0)
 
-    df = df.withColumn(
-        "oil_return_1d", (col("oil_price") - col("prev_oil_1d")) / col("prev_oil_1d")
-    )
-    df = df.withColumn(
-        "oil_return_3d", (col("oil_price") - col("prev_oil_3d")) / col("prev_oil_3d")
-    )
+    for d in [1, 3, 7, 14]:
+        df = df.withColumn(f"prev_oil_{d}d", lag(col("oil_price"), d).over(window_spec))
+        df = df.withColumn(f"oil_return_{d}d", (col("oil_price") - col(f"prev_oil_{d}d")) / col(f"prev_oil_{d}d"))
+
+    for col_name in ["event_count", "avg_tone", "avg_goldstein"]:
+        df = df.withColumn(f"{col_name}_3d", avg(col(col_name)).over(window_3d))
+        df = df.withColumn(f"{col_name}_7d", avg(col(col_name)).over(window_7d))
+        df = df.withColumn(f"{col_name}_14d", avg(col(col_name)).over(window_14d))
 
     df = df.dropna()
 
