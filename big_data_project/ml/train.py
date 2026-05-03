@@ -1,25 +1,20 @@
 import os
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, udf, desc
-from pyspark.sql.types import IntegerType, DoubleType
+from pyspark.sql.types import DoubleType
 from pyspark.ml import Pipeline
 from pyspark.ml.feature import VectorAssembler, StandardScaler
-from pyspark.ml.classification import RandomForestClassifier, MultilayerPerceptronClassifier
+from pyspark.ml.classification import (
+    RandomForestClassifier,
+    MultilayerPerceptronClassifier,
+)
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 
-try:
-    import subprocess
-
-    java_home = subprocess.check_output(
-        ["/usr/libexec/java_home", "-v", "17"], text=True
-    ).strip()
-    os.environ["JAVA_HOME"] = java_home
-except Exception:
-    pass
+from big_data_project.ml.spark_config import get_spark_session
 
 
 def train_model():
-    spark = SparkSession.builder.appName("OilPriceModelTraining").getOrCreate()
+    spark = get_spark_session("OilPriceModelTraining")
     data_dir = os.path.join(os.path.dirname(__file__), "data")
     dataset_path = os.path.join(data_dir, "ml_dataset.parquet")
 
@@ -31,11 +26,22 @@ def train_model():
 
     # Define features and target
     feature_cols = [
-        "oil_return_1d", "oil_return_3d", "oil_return_7d", "oil_return_14d",
-        "event_count", "avg_tone", "avg_goldstein",
-        "event_count_3d", "avg_tone_3d", "avg_goldstein_3d",
-        "event_count_7d", "avg_tone_7d", "avg_goldstein_7d",
-        "event_count_14d", "avg_tone_14d", "avg_goldstein_14d"
+        "oil_return_1d",
+        "oil_return_3d",
+        "oil_return_7d",
+        "oil_return_14d",
+        "event_count",
+        "avg_tone",
+        "avg_goldstein",
+        "event_count_3d",
+        "avg_tone_3d",
+        "avg_goldstein_3d",
+        "event_count_7d",
+        "avg_tone_7d",
+        "avg_goldstein_7d",
+        "event_count_14d",
+        "avg_tone_14d",
+        "avg_goldstein_14d",
     ]
 
     # Chronological Split
@@ -65,19 +71,33 @@ def train_model():
     assembler = VectorAssembler(inputCols=feature_cols, outputCol="features")
 
     # 2. Scale features (required for neural networks)
-    scaler = StandardScaler(inputCol="features", outputCol="scaled_features", withStd=True, withMean=True)
+    scaler = StandardScaler(
+        inputCol="features", outputCol="scaled_features", withStd=True, withMean=True
+    )
 
     # 3. Tree-based Model (Random Forest)
     rf = RandomForestClassifier(
-        labelCol="target", featuresCol="features", numTrees=50, maxDepth=5, seed=42,
-        predictionCol="rf_prediction", probabilityCol="rf_prob", rawPredictionCol="rf_raw"
+        labelCol="target",
+        featuresCol="features",
+        numTrees=50,
+        maxDepth=5,
+        seed=42,
+        predictionCol="rf_prediction",
+        probabilityCol="rf_prob",
+        rawPredictionCol="rf_raw",
     )
 
     # 4. Deep Learning Model (Multilayer Perceptron)
     mlp = MultilayerPerceptronClassifier(
-        labelCol="target", featuresCol="scaled_features", 
-        layers=[len(feature_cols), 32, 16, 2], seed=42, blockSize=128, maxIter=100,
-        predictionCol="mlp_prediction", probabilityCol="mlp_prob", rawPredictionCol="mlp_raw"
+        labelCol="target",
+        featuresCol="scaled_features",
+        layers=[len(feature_cols), 32, 16, 2],
+        seed=42,
+        blockSize=128,
+        maxIter=100,
+        predictionCol="mlp_prediction",
+        probabilityCol="mlp_prob",
+        rawPredictionCol="mlp_raw",
     )
 
     pipeline = Pipeline(stages=[assembler, scaler, rf, mlp])
@@ -94,16 +114,22 @@ def train_model():
         p_0 = (rf_prob[0] + mlp_prob[0]) / 2.0
         return 1.0 if p_1 > p_0 else 0.0
 
-    predictions = predictions.withColumn("prediction", ensemble_predict(col("rf_prob"), col("mlp_prob")))
+    predictions = predictions.withColumn(
+        "prediction", ensemble_predict(col("rf_prob"), col("mlp_prob"))
+    )
 
     evaluator = MulticlassClassificationEvaluator(
         labelCol="target", predictionCol="prediction", metricName="accuracy"
     )
     accuracy = evaluator.evaluate(predictions)
-    
+
     # Evaluate individual models
-    rf_accuracy = evaluator.evaluate(predictions.withColumn("prediction", col("rf_prediction")))
-    mlp_accuracy = evaluator.evaluate(predictions.withColumn("prediction", col("mlp_prediction")))
+    rf_accuracy = evaluator.evaluate(
+        predictions.withColumn("prediction", col("rf_prediction"))
+    )
+    mlp_accuracy = evaluator.evaluate(
+        predictions.withColumn("prediction", col("mlp_prediction"))
+    )
 
     print("\n--- Model Evaluation ---")
     print(f"Random Forest Accuracy: {rf_accuracy:.4f}")
