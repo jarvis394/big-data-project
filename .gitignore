@@ -167,3 +167,8 @@ big_data_project/ml/data/**/*
 big_data_project/ml/models/**/*
 !big_data_project/ml/data/.gitkeep
 !big_data_project/ml/models/.gitkeep
+
+big_data_project/ml_regression/data/**/*
+big_data_project/ml_regression/models/**/*
+!big_data_project/ml_regression/data/.gitkeep
+!big_data_project/ml_regression/models/.gitkeep
