@@ -23,8 +23,14 @@ seaborn = "^0.13.2"
 pyarrow = "^23.0.1"
 networkx = "^3.6.1"
 graphframes = "^0.6"
+fastparquet = "^2026.5.0"
 
 
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "ipykernel (>=7.2.0,<8.0.0)"
+]

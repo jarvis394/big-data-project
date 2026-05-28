@@ -1,11 +1,16 @@
 import os
 import subprocess
 from pyspark.sql import SparkSession
+import sys
 
 def get_spark_session(app_name="SparkApp"):
     """
     Creates or gets a SparkSession with appropriate patches for Java 17+ on macOS.
     """
+    # Ensure PYSPARK_PYTHON and PYSPARK_DRIVER_PYTHON use the virtual environment's Python
+    os.environ["PYSPARK_PYTHON"] = sys.executable
+    os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
+
     # Ensure JAVA_HOME is set to Java 17
     try:
         java_home = subprocess.check_output(["/usr/libexec/java_home", "-v", "17"], text=True).strip()

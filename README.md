@@ -26,3 +26,10 @@ poetry run python -m big_data_project.ml.preprocess
 poetry run python -m big_data_project.ml.train
 poetry run python -m big_data_project.ml.predict
 ```
+
+#### Jupyter notebook
+
+```bash
+poetry run python -m ipykernel install --user --name=gdelt
+jupyter notebook
+```
