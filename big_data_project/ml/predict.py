@@ -3,7 +3,7 @@ import pandas as pd
 from pyspark.sql import SparkSession, Window
 from pyspark.sql.functions import col, lag, desc, avg
 from pyspark.ml import PipelineModel
-from big_data_project.ml.data_extraction import fetch_oil_prices, fetch_gdelt_data
+from big_data_project.ml.data_extraction import fetch_oil_prices, fetch_theme_data, THEME_SQL_CONDITIONS
 
 try:
     import subprocess
@@ -35,7 +35,7 @@ def predict_tomorrow():
     print(f"Fetching recent data since {start_date}...")
 
     oil_df = fetch_oil_prices(spark, start_date=start_date)
-    gdelt_df = fetch_gdelt_data(spark, start_date=start_date)
+    gdelt_df = fetch_theme_data(spark, "oil", THEME_SQL_CONDITIONS["oil"], start_date=start_date)
 
     # Merge and calculate features (same as preprocess.py)
     df = oil_df.join(gdelt_df, on="date", how="inner")
