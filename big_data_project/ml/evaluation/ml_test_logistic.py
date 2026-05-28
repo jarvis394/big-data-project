@@ -17,7 +17,7 @@ spark = SparkSession.builder.appName("OilPriceLR").getOrCreate()
 data_dir = "big_data_project/ml/data"
 
 oil_df = spark.read.parquet(os.path.join(data_dir, "oil_prices.parquet"))
-gdelt_df = spark.read.parquet(os.path.join(data_dir, "gdelt_events.parquet"))
+gdelt_df = spark.read.parquet(os.path.join(data_dir, "gdelt_oil.parquet"))
 
 df = oil_df.join(gdelt_df, on="date", how="inner")
 

@@ -24,6 +24,7 @@ pyarrow = "^23.0.1"
 networkx = "^3.6.1"
 graphframes = "^0.6"
 fastparquet = "^2026.5.0"
+setuptools = "^82.0.1"
 
 
 [build-system]

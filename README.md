@@ -33,3 +33,5 @@ poetry run python -m big_data_project.ml.predict
 poetry run python -m ipykernel install --user --name=gdelt
 jupyter notebook
 ```
+
+Remember to select the right kernel in the Jupyter notebook

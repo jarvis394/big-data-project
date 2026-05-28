@@ -18,7 +18,7 @@ def prepare_dataset():
     data_dir = os.path.join(os.path.dirname(__file__), "data")
 
     oil_path = os.path.join(data_dir, "oil_prices.parquet")
-    gdelt_path = os.path.join(data_dir, "gdelt_events.parquet")
+    gdelt_path = os.path.join(data_dir, "gdelt_oil.parquet")
 
     if not os.path.exists(oil_path) or not os.path.exists(gdelt_path):
         raise FileNotFoundError("Data files not found. Run data_extraction.py first.")
